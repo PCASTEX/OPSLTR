@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard gardes pompiers</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --panel: #121a2b;
+      --panel-2: #182338;
+      --text: #e8edf7;
+      --muted: #9fb0cc;
+      --border: #25324b;
+      --accent: #ff6b3d;
+      --good: #3ddc97;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, Arial, sans-serif;
+      background: linear-gradient(180deg, #0b1220 0%, #0f1728 100%);
+      color: var(--text);
+    }
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+    h1, h2, h3 { margin: 0; }
+    .sub { color: var(--muted); margin-top: 8px; }
+    .panel {
+      background: rgba(18, 26, 43, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: 0 10px 30px rgba(0,0,0,.22);
+      backdrop-filter: blur(8px);
+    }
+    .toolbar {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr 1fr;
+      gap: 12px;
+      margin: 22px 0;
+    }
+    label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+    select, input {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--panel-2);
+      color: var(--text);
+      padding: 12px;
+      font-size: 14px;
+    }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(180px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .kpi {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+    }
+    .kpi .label { color: var(--muted); font-size: 13px; }
+    .kpi .value { font-size: 30px; font-weight: 700; margin-top: 6px; }
+    .kpi .detail { color: var(--muted); font-size: 13px; margin-top: 6px; }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+    .grid-1 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 18px;
+    }
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .muted { color: var(--muted); }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    th { color: var(--muted); font-weight: 600; }
+    .badge {
+      display: inline-block;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: rgba(255, 107, 61, .14);
+      color: #ffb59f;
+      font-size: 12px;
+      border: 1px solid rgba(255, 107, 61, .25);
+    }
+    .empty {
+      padding: 20px;
+      text-align: center;
+      color: var(--muted);
+      border: 1px dashed var(--border);
+      border-radius: 14px;
+    }
+    .footer {
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 18px;
+      text-align: right;
+    }
+    @media (max-width: 1100px) {
+      .toolbar, .kpis, .grid-2 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="panel">
+      <h1>Dashboard gardes pompiers</h1>
+      <div class="sub">Stats personnelles par agent, hors engin CCFM-64.</div>
+
+      <div class="toolbar">
+        <div>
+          <label for="agentSelect">Agent</label>
+          <select id="agentSelect"></select>
+        </div>
+        <div>
+          <label for="periodFilter">Période</label>
+          <select id="periodFilter">
+            <option value="all">Jour + nuit</option>
+            <option value="jour">Jour</option>
+            <option value="nuit">Nuit</option>
+          </select>
+        </div>
+        <div>
+          <label for="startDate">Date début</label>
+          <input id="startDate" type="date" />
+        </div>
+        <div>
+          <label for="endDate">Date fin</label>
+          <input id="endDate" type="date" />
+        </div>
+      </div>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi"><div class="label">Total gardes</div><div class="value" id="kpiTotal">0</div><div class="detail">Affectations retenues</div></div>
+      <div class="kpi"><div class="label">Jour / nuit</div><div class="value" id="kpiJourNuit">0 / 0</div><div class="detail">Jour puis nuit</div></div>
+      <div class="kpi"><div class="label">Engin le plus fréquent</div><div class="value" id="kpiTopEngin">—</div><div class="detail" id="kpiTopEnginCount">0 affectation</div></div>
+      <div class="kpi"><div class="label">Poste le plus fréquent</div><div class="value" id="kpiTopPoste">—</div><div class="detail" id="kpiTopPosteCount">0 affectation</div></div>
+      <div class="kpi"><div class="label">Gardes sur 30 jours</div><div class="value" id="kpi30">0</div><div class="detail">Fenêtre glissante</div></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Nombre de fois sur chaque engin</h2>
+          <span class="badge" id="enginCountBadge">0 engin</span>
+        </div>
+        <canvas id="enginChart" height="280"></canvas>
+      </div>
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Fréquence d’un poste</h2>
+          <span class="badge" id="posteCountBadge">0 poste</span>
+        </div>
+        <canvas id="posteChart" height="280"></canvas>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Répartition par engin</h2>
+          <span class="muted">Tableau détaillé</span>
+        </div>
+        <div id="enginTableWrap"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Répartition par poste</h2>
+          <span class="muted">Tableau détaillé</span>
+        </div>
+        <div id="posteTableWrap"></div>
+      </div>
+    </div>
+
+    <div class="grid-1">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Historique personnel</h2>
+          <span class="badge" id="historyCountBadge">0 ligne</span>
+        </div>
+        <div id="historyWrap"></div>
+      </div>
+    </div>
+
+    <div class="footer" id="metaFooter"></div>
+  </div>
+
+  <script>
+    const DATA_URL = './gardes_dashboard.json';
+    let rawData = null;
+    let enginChart = null;
+    let posteChart = null;
+
+    function byCountThenName(entries) {
+      return [...entries].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'fr'));
+    }
+
+    function countBy(rows, key) {
+      const map = new Map();
+      for (const row of rows) map.set(row[key], (map.get(row[key]) || 0) + 1);
+      return byCountThenName(map.entries());
+    }
+
+    function topEntry(entries) {
+      return entries.length ? entries[0] : ['—', 0];
+    }
+
+    function toDate(value) {
+      return new Date(`${value}T00:00:00`);
+    }
+
+    function fmtDate(value) {
+      return new Date(`${value}T00:00:00`).toLocaleDateString('fr-FR');
+    }
+
+    function days30Count(rows, latestDate) {
+      if (!latestDate) return 0;
+      const latest = toDate(latestDate);
+      const min = new Date(latest);
+      min.setDate(min.getDate() - 29);
+      return rows.filter(r => {
+        const d = toDate(r.date);
+        return d >= min && d <= latest;
+      }).length;
+    }
+
+    function buildTable(headers, rows) {
+      if (!rows.length) return '<div class="empty">Aucune donnée sur ce filtre.</div>';
+      const thead = `<thead><tr>${headers.map(h => `<th>${h}</th>`).join('')}</tr></thead>`;
+      const tbody = `<tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody>`;
+      return `<table>${thead}${tbody}</table>`;
+    }
+
+    function destroyCharts() {
+      if (enginChart) enginChart.destroy();
+      if (posteChart) posteChart.destroy();
+    }
+
+    function renderBarChart(canvasId, labels, values, label) {
+      return new Chart(document.getElementById(canvasId), {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [{ label, data: values, borderWidth: 1 }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: '#c8d3e6' }, grid: { color: 'rgba(255,255,255,0.06)' } },
+            y: { beginAtZero: true, ticks: { precision: 0, color: '#c8d3e6' }, grid: { color: 'rgba(255,255,255,0.06)' } }
+          }
+        }
+      });
+    }
+
+    function applyFilters() {
+      const agent = document.getElementById('agentSelect').value;
+      const period = document.getElementById('periodFilter').value;
+      const startDate = document.getElementById('startDate').value;
+      const endDate = document.getElementById('endDate').value;
+
+      let rows = rawData.records.filter(r => r.agent === agent);
+      if (period !== 'all') rows = rows.filter(r => r.periode === period);
+      if (startDate) rows = rows.filter(r => r.date >= startDate);
+      if (endDate) rows = rows.filter(r => r.date <= endDate);
+
+      rows.sort((a, b) => b.date.localeCompare(a.date) || (a.periode === 'jour' ? -1 : 1));
+      render(rows, agent);
+    }
+
+    function render(rows, agent) {
+      const total = rows.length;
+      const jour = rows.filter(r => r.periode === 'jour').length;
+      const nuit = rows.filter(r => r.periode === 'nuit').length;
+      const enginCounts = countBy(rows, 'engin');
+      const posteCounts = countBy(rows, 'poste');
+      const [topEngin, topEnginCount] = topEntry(enginCounts);
+      const [topPoste, topPosteCount] = topEntry(posteCounts);
+      const latestDate = rows.length ? rows.map(r => r.date).sort().slice(-1)[0] : null;
+      const count30 = days30Count(rows, latestDate);
+
+      document.getElementById('kpiTotal').textContent = total;
+      document.getElementById('kpiJourNuit').textContent = `${jour} / ${nuit}`;
+      document.getElementById('kpiTopEngin').textContent = topEngin;
+      document.getElementById('kpiTopEnginCount').textContent = `${topEnginCount} affectation${topEnginCount > 1 ? 's' : ''}`;
+      document.getElementById('kpiTopPoste').textContent = topPoste;
+      document.getElementById('kpiTopPosteCount').textContent = `${topPosteCount} affectation${topPosteCount > 1 ? 's' : ''}`;
+      document.getElementById('kpi30').textContent = count30;
+
+      document.getElementById('enginCountBadge').textContent = `${enginCounts.length} engin${enginCounts.length > 1 ? 's' : ''}`;
+      document.getElementById('posteCountBadge').textContent = `${posteCounts.length} poste${posteCounts.length > 1 ? 's' : ''}`;
+      document.getElementById('historyCountBadge').textContent = `${rows.length} ligne${rows.length > 1 ? 's' : ''}`;
+
+      destroyCharts();
+      enginChart = renderBarChart('enginChart', enginCounts.map(x => x[0]), enginCounts.map(x => x[1]), 'Affectations');
+      posteChart = renderBarChart('posteChart', posteCounts.map(x => x[0]), posteCounts.map(x => x[1]), 'Affectations');
+
+      document.getElementById('enginTableWrap').innerHTML = buildTable(
+        ['Engin', 'Nombre'],
+        enginCounts.map(([engin, n]) => [engin, n])
+      );
+      document.getElementById('posteTableWrap').innerHTML = buildTable(
+        ['Poste', 'Nombre'],
+        posteCounts.map(([poste, n]) => [poste, n])
+      );
+      document.getElementById('historyWrap').innerHTML = buildTable(
+        ['Date', 'Période', 'Engin', 'Poste'],
+        rows.map(r => [fmtDate(r.date), r.periode, r.engin, r.poste])
+      );
+
+      const dateRange = rows.length ? `${fmtDate(rows[rows.length - 1].date)} → ${fmtDate(rows[0].date)}` : 'aucune donnée';
+      document.getElementById('metaFooter').textContent = `Agent: ${agent} • Lignes affichées: ${rows.length} • Période visible: ${dateRange}`;
+    }
+
+    async function init() {
+      const response = await fetch(DATA_URL);
+      if (!response.ok) throw new Error(`Impossible de charger ${DATA_URL}`);
+      rawData = await response.json();
+
+      const select = document.getElementById('agentSelect');
+      select.innerHTML = rawData.agents.map(agent => `<option value="${agent}">${agent}</option>`).join('');
+
+      if (rawData.summary?.date_min) document.getElementById('startDate').value = rawData.summary.date_min;
+      if (rawData.summary?.date_max) document.getElementById('endDate').value = rawData.summary.date_max;
+
+      select.addEventListener('change', applyFilters);
+      document.getElementById('periodFilter').addEventListener('change', applyFilters);
+      document.getElementById('startDate').addEventListener('change', applyFilters);
+      document.getElementById('endDate').addEventListener('change', applyFilters);
+
+      applyFilters();
+    }
+
+    init().catch(err => {
+      document.body.innerHTML = `<div class="container"><div class="panel"><h1>Erreur</h1><p class="sub">${err.message}</p><p class="sub">Place le fichier <strong>gardes_dashboard.json</strong> à côté de <strong>dashboard.html</strong>.</p></div></div>`;
+      console.error(err);
+    });
+  </script>
+</body>
+</html>
